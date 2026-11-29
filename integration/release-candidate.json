@@ -1,11 +1,11 @@
 {
-  "version": "0.2.328",
-  "previous_version": "0.2.327",
+  "version": "0.2.329",
+  "previous_version": "0.2.328",
   "workflow": "release.yml",
-  "title": "HarmonyBus 0.2.328 — shared MIDI head XY performance surface",
-  "notes": "docs/midi-head-xy.md",
+  "title": "HarmonyBus 0.2.329 — editable retrospective motif drafts",
+  "notes": "docs/recent-phrase-motifs.md",
   "assets": [
-    "dist/harmonybus-v0.2.328-module.tar.gz",
+    "dist/harmonybus-v0.2.329-module.tar.gz",
     "dist/HarmonyBus-Timing-Guide.pdf",
     "dist/SHA256SUMS"
   ]
