@@ -218,7 +218,7 @@ static int hb_mt_recent_decode(const char *source,hb_mt_phrase *destination){
         source++;
         int duration=hb_mt_recent_hex(&source,3),voices=0;
         if(duration<1||duration>1536)return 0;
-        hb_mt_event *event=destination?&destination->events[count]:NULL;
+        hb_mt_event *event=destination?&destination->events[count]:0;
         while(*source!='|'&&*source!='!'){
             int pitch=hb_mt_recent_hex(&source,2);
             if(pitch<0||pitch>127||voices>=HB_MT_VOICES)return 0;
@@ -245,7 +245,7 @@ static void hb_mt_recent_begin(Inst *instance,const char *value){
     hb_mt_recorder *editor=&instance->motif.editor;
     if(editor->recording>=0||editor->lane<0||editor->lane>=HB_MOTION_LANES||
        instance->motion.lanes[editor->lane].operation!=HB_MO_MOTIF){editor->error=11;return;}
-    if(!hb_mt_recent_decode(value,NULL)){editor->error=12;return;}
+    if(!hb_mt_recent_decode(value,0)){editor->error=12;return;}
     int slot=hb_mt_free_slot();
     if(slot<0){editor->error=9;return;}
     hb_mt_begin(editor,slot);
