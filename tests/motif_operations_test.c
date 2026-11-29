@@ -147,4 +147,39 @@ static void playback_and_export(void){
     }
     assert(!mismatches);
 }
-int main(void){edit_restore_and_undo();identity_and_replacement();polyphonic_storage();playback_and_export();puts("Motif RPO editor: all catalog recipes, captured restoration, undo, mf3, note entry, composite identity, unrelated actions, native and Fixed/Adaptive playback pass");}
+static void recent_draft_lifecycle(void){
+    Inst *instance=approach_fixture();
+    hb_mt_recorder *editor=&instance->motif.editor;
+    memset(g_motifs,0,sizeof(g_motifs));
+    instance->motion.selected=0;instance->motion.lanes[0].operation=HB_MO_MOTIF;
+    instance->motion.lanes[0].amount=1;
+    hb_mt_preset_definition(1,&g_motifs[0]);
+    API.set_param(instance,"motif_edit","Open");
+    const char *phrase="mr1|0063c643f50|006|00c4360!";
+    API.set_param(instance,"motif_recent_draft","mr1|0063c64");
+    assert(editor->recording<0&&!hb_mt_occupied(&g_motifs[1]));
+    API.set_param(instance,"motif_recent_draft",phrase);
+    assert(editor->recording==1&&editor->draft.count==3&&editor->draft.anchor==2);
+    assert(editor->draft.events[0].notes[1].velocity==80&&editor->draft.events[1].kind==1);
+    assert(!editor->draft.events[0].chord_mode&&editor->draft.events[0].relation==HB_MT_CHROMATIC);
+    API.set_param(instance,"motif_recent_draft","mr1|0034064!");
+    assert(editor->draft.count==3&&editor->recording==1);
+    API.set_param(instance,"motif_cancel","Cancel");
+    assert(instance->motion.lanes[0].amount==1&&!hb_mt_occupied(&g_motifs[1]));
+    API.set_param(instance,"motif_recent_draft",phrase);
+    API.set_param(instance,"motif_step","1");API.set_param(instance,"motif_anchor","On");
+    API.set_param(instance,"motif_record","Done");
+    assert(editor->recording<0&&instance->motion.lanes[0].amount==21);
+    hb_mt_phrase saved;hb_mt_library_view(1,&saved);
+    assert(saved.count==3&&saved.anchor==0&&saved.events[0].count==2);
+    assert(saved.events[0].notes[0].pitch==60&&saved.events[2].duration==12);
+    assert(hb_mt_occupied(&g_motifs[0]));
+    assert(!hb_mt_recent_decode("mr1|0018080!",NULL));
+    assert(!hb_mt_recent_decode("mr1|0013c00!",NULL));
+    assert(!hb_mt_recent_decode("mr1|0003c40!",NULL));
+    assert(!hb_mt_recent_decode("mr1|0063c40!trailing",NULL));
+    assert(!hb_mt_recent_decode("mr1|0063c40|006!",NULL));
+    memset(g_motifs,0,sizeof(g_motifs));
+    API.destroy_instance(instance);
+}
+int main(void){recent_draft_lifecycle();edit_restore_and_undo();identity_and_replacement();polyphonic_storage();playback_and_export();puts("Motif RPO editor: all catalog recipes, captured restoration, undo, mf3, note entry, composite identity, unrelated actions, native and Fixed/Adaptive playback pass");}

@@ -197,6 +197,62 @@ static void hb_mt_lane_begin(Inst *instance,int duplicate){
     if(hb_mt_reference_preset(reference)){hb_mt_preset(hb_mt_reference_preset(reference),&editor->draft);editor->changed=1;}
     else if(duplicate&&reference>=20&&reference<36){hb_mt_library_view(reference-20,&editor->draft);editor->changed=1;}
 }
+/* Movy sends bounded note groups in 1/24-beat units. A final '!' lets us
+   reject a shortened IPC reply even when it ends on a complete step. */
+static int hb_mt_recent_hex(const char **source,int digits){
+    int value=0;
+    for(int digit=0;digit<digits;digit++){
+        char byte=**source;
+        if(byte>='0'&&byte<='9')value=value*16+byte-'0';
+        else if(byte>='a'&&byte<='f')value=value*16+byte-'a'+10;
+        else return -1;
+        (*source)++;
+    }
+    return value;
+}
+static int hb_mt_recent_decode(const char *source,hb_mt_phrase *destination){
+    if(strncmp(source,"mr1|",4))return 0;
+    source+=3;
+    int count=0,anchor=-1,previous_rest=0;
+    while(*source=='|'&&count<HB_MT_STEPS){
+        source++;
+        int duration=hb_mt_recent_hex(&source,3),voices=0;
+        if(duration<1||duration>1536)return 0;
+        hb_mt_event *event=destination?&destination->events[count]:NULL;
+        while(*source!='|'&&*source!='!'){
+            int pitch=hb_mt_recent_hex(&source,2);
+            if(pitch<0||pitch>127||voices>=HB_MT_VOICES)return 0;
+            int velocity=hb_mt_recent_hex(&source,2);
+            if(velocity<1||velocity>127)return 0;
+            if(event)event->notes[voices]=(hb_mt_note){pitch,velocity};
+            voices++;
+        }
+        if(!voices&&(previous_rest||count==0))return 0;
+        previous_rest=!voices;
+        if(event){
+            event->kind=!voices;event->count=voices;event->duration=duration;
+            event->relation=HB_MT_CHROMATIC;
+            event->scale=0xfff; /* Retain the input intervals, including passing tones. */
+        }
+        if(voices)anchor=count;
+        count++;
+    }
+    if(*source!='!'||source[1]||anchor<0||previous_rest)return 0;
+    if(destination){destination->count=count;destination->anchor=anchor;}
+    return 1;
+}
+static void hb_mt_recent_begin(Inst *instance,const char *value){
+    hb_mt_recorder *editor=&instance->motif.editor;
+    if(editor->recording>=0||editor->lane<0||editor->lane>=HB_MOTION_LANES||
+       instance->motion.lanes[editor->lane].operation!=HB_MO_MOTIF){editor->error=11;return;}
+    if(!hb_mt_recent_decode(value,NULL)){editor->error=12;return;}
+    int slot=hb_mt_free_slot();
+    if(slot<0){editor->error=9;return;}
+    hb_mt_begin(editor,slot);
+    hb_mt_recent_decode(value,&editor->draft);
+    editor->cursor=editor->draft.anchor;editor->changed=1;
+    instance->motif.tap_active=0;
+}
 static int hb_mt_set(Inst *instance,const char *key,const char *value){
     if(strncmp(key,"motif_",6))return 0;
     if(!strcmp(key,"motif_choice_edit")){
@@ -219,6 +275,7 @@ static int hb_mt_set(Inst *instance,const char *key,const char *value){
     }
     hb_mt_recorder *editor=&instance->motif.editor;
     if(!strcmp(value,"Off"))return 1;
+    if(!strcmp(key,"motif_recent_draft")){hb_mt_recent_begin(instance,value);return 1;}
     if(!strcmp(key,"motif_edit")){
         if(editor->recording>=0)return 1;
         int lane=instance->motion.selected;
@@ -332,6 +389,7 @@ static int hb_mt_get(Inst *instance,const char *key,char *buffer,int length){
         }
         return used<length?used:-1;
     }
+    if(!strcmp(key,"motif_recent_format"))return snprintf(buffer,(size_t)length,"mr1");
     if(!strcmp(key,"motif_lane"))return snprintf(buffer,(size_t)length,"%d",editor->lane+1);
     if(!strcmp(key,"motif_edit"))return snprintf(buffer,(size_t)length,"%s",instance->motion.lanes[instance->motion.selected].operation==HB_MO_MOTIF?"Edit Motif":"Play Motif only");
     if(!strcmp(key,"motif_playback"))return snprintf(buffer,(size_t)length,"%s",HB_MT_PLAYBACK[editor->playback]);
@@ -356,8 +414,8 @@ static int hb_mt_get(Inst *instance,const char *key,char *buffer,int length){
     if(!strcmp(key,"motif_span"))return snprintf(buffer,(size_t)length,"%s",HB_MT_SPANS[g_motif_span]);
     if(!strcmp(key,"motif_record"))return snprintf(buffer,(size_t)length,"%s",editor->recording>=0?"Done":"Edit");
     if(!strcmp(key,"motif_status")){
-        static const char *errors[]={"","32 step limit","8 note limit","Tie needs a note","Duration limit","No future harmony","Choose bar for defer","Target unavailable","Phrase queue full","Motif bank full","Empty: Edit motif","Lane changed or busy"};
-        if(editor->error)return snprintf(buffer,(size_t)length,"%s",errors[hb_cp_clamp(editor->error,0,11)]);
+        static const char *errors[]={"","32 step limit","8 note limit","Tie needs a note","Duration limit","No future harmony","Choose bar for defer","Target unavailable","Phrase queue full","Motif bank full","Empty: Edit motif","Lane changed or busy","Invalid phrase"};
+        if(editor->error)return snprintf(buffer,(size_t)length,"%s",errors[hb_cp_clamp(editor->error,0,12)]);
         int step=editor->open?editor->open_step:editor->cursor;
         if(editor->recording>=0&&step<editor->draft.count){
             const hb_mt_event *event=&editor->draft.events[step];
