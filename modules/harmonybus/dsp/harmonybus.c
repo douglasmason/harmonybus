@@ -1,5 +1,5 @@
 /* Harmony Bus v0.2.136 — Schwung MIDI FX. */
-#define HB_VERSION "0.2.320"
+#define HB_VERSION "0.2.331"
 #define HB_PARENT_KEY_WITHOUT_CONDUCTOR 1
 #ifdef HB_FREESTANDING
 typedef __SIZE_TYPE__ size_t;
@@ -51,6 +51,7 @@ extern int close(int);
 #include "../../../src/movy_loop.h"
 #include "../../../src/chord_player.h"
 #include "../../../core/include/chord_spread.h"
+#include "../../../core/include/voicing_rotate.h"
 #include "../../../src/role_policy.h"
 #include "../../../src/render_rhythm.h"
 #include "../../../src/motion.h"
@@ -295,9 +296,10 @@ typedef struct {
     unsigned long long discovery_word;unsigned discovery_epoch,discovery_parent;
     int discovery_track,discovery_note,discovery_parent_root,discovery_transpose;
     int field_managed;
-int chord_spread_steps,chord_spread_applied,chord_spread_values[16];
+int note_blend_base;
+int chord_spread_steps,chord_spread_applied,chord_rotation_steps,chord_rotation_applied,chord_voicing_values[16];
 int global_operation_values[16];unsigned global_operation_manual;
-int chord_register,chord_queue_depth,chord_queue_loop; int selection_bank[21][9],selection_bank_valid; double selection_until; unsigned selection_serial; unsigned long long selection_pending; int selection_note; hb_harmony_t opening_selection; int dominant_color_family,dominant_color_held,dominant_color_latched; unsigned long long timeline_lane_revision,timeline_lane_hash;int timeline_lane_cached; int target_scale_policy[4]; double trail_at[128],trail_previous_at[128]; unsigned trail_previous_chord[128]; uint8_t trail_previous_valid[128]; unsigned trail_chord_at[128],trail_chord,trail_signature; uint8_t trail_valid[128]; unsigned trail_input[256],trail_queued[256],trail_serial,trail_event_serial,trail_queue_serial[64]; unsigned short trail_outputs[128]; int trail_enabled,preview_target; int sc_landing_pitch,sc_anchor_valid,sc_anchor_pitch; hb_key_context sc_anchor_context; hb_key_harmony_cache key_cache[4]; unsigned key_cache_cursor; hb_key_context key_onset,key_queue[64],key_pending_context; double key_pending_at; int key_tonic,key_scale,key_input_consumed; int key_action,key_shift,key_return_after,key_pending_action; int key_scope,key_schedule_arm,key_pending,key_owner; int key_reference[HB_CP_KEYS][HB_CP_VOICES]; unsigned long long key_lane_active; int defaults_editor; hb_ar_state approach_rows; char opening_preview[12288]; unsigned long long opening_hash; uint8_t opening_pitches[128]; unsigned opening_quality; int opening_root; int chord_pair_input,chord_pair_render,chord_pair_top; uint8_t chord_pair_held[2][16][128]; int chord_pair_owner[2][16]; int chord_edit_lane; int rhythm_mode,rhythm_pattern,rhythm_window,rhythm_host; uint8_t rhythm_output_prewarped[128]; hb_mt_runtime motif; int motif_load[7],motif_load_last; unsigned policy_overrides;int policy_values[HB_POLICY_FIELDS],policy_last[6],policy_initialized;int render_velocity_gain; unsigned long long recorded_actions[128][HB_MOTION_LANES+1]; uint8_t recorded_action_valid[128]; unsigned long long action_queue[64][HB_MOTION_LANES+1]; uint8_t action_pitch[64]; int action_head,action_count; int next_predict,next_lookahead,next_anti_buffer_ms,boundary_buffer_ms,lookahead_restored; double motion_beat; hb_motion_config motion; hb_motion_route motion_local,motion_render; unsigned motion_harmony_signature; int motion_render_suppress[16]; hb_rx_event receiver_queue[256]; int receiver_count; uint8_t receiver_refs[16][128]; uint8_t receiver_sounding[128]; hb_chord_player player; hb_fp_config play; unsigned play_revision, play_applied;
+int chord_register,chord_queue_depth,chord_queue_loop; int selection_bank[21][9],selection_bank_valid; double selection_until; unsigned selection_serial; unsigned long long selection_pending; int selection_note; hb_harmony_t opening_selection; int dominant_color_family,dominant_color_held,dominant_color_latched; unsigned long long timeline_lane_revision,timeline_lane_hash;int timeline_lane_cached; int target_scale_policy[4]; double trail_at[128],trail_previous_at[128]; unsigned trail_previous_chord[128]; uint8_t trail_previous_valid[128]; unsigned trail_chord_at[128],trail_chord,trail_signature; uint8_t trail_valid[128]; unsigned trail_input[256],trail_queued[256],trail_serial,trail_event_serial,trail_queue_serial[64]; unsigned short trail_outputs[128]; int trail_enabled,preview_target; int sc_landing_pitch,sc_anchor_valid,sc_anchor_pitch; hb_key_context sc_anchor_context; hb_key_harmony_cache key_cache[4]; unsigned key_cache_cursor; hb_key_context key_onset,key_queue[64],key_pending_context; double key_pending_at; int key_tonic,key_scale,key_input_consumed; int key_action,key_shift,key_return_after,key_pending_action; int key_scope,key_schedule_arm,key_pending,key_owner; int key_reference[HB_CP_KEYS][HB_CP_VOICES]; unsigned long long key_lane_active; int defaults_editor; hb_ar_state approach_rows; char opening_preview[12288]; unsigned long long opening_hash; uint8_t opening_pitches[128]; unsigned opening_quality; int opening_root; int chord_pair_input,chord_pair_render,chord_pair_top; uint8_t chord_pair_held[2][16][128]; int chord_pair_owner[2][16]; int chord_edit_lane; int rhythm_mode,rhythm_pattern,rhythm_window,rhythm_host; uint8_t rhythm_output_prewarped[128]; hb_mt_runtime motif; int motif_load[7],motif_load_last; unsigned policy_overrides;int policy_values[HB_POLICY_FIELDS],policy_last[6],policy_initialized;int render_velocity_gain; unsigned long long recorded_actions[128][HB_MOTION_LANES+1]; uint8_t recorded_action_valid[128]; unsigned long long action_queue[64][HB_MOTION_LANES+1]; uint8_t action_pitch[64]; int action_head,action_count; int next_predict,next_lookahead,next_anti_buffer_ms,boundary_buffer_ms,lookahead_restored; double motion_beat; hb_motion_config motion; hb_motion_route motion_local,motion_render; unsigned motion_harmony_signature; int motion_render_suppress[16]; int receiver_bend_source,receiver_bend_reset; hb_rx_event receiver_queue[256]; int receiver_count; uint8_t receiver_refs[16][128]; uint8_t receiver_sounding[128]; hb_chord_player player; hb_fp_config play; unsigned play_revision, play_applied;
 hb_follower_voice follower_voices[HB_FOLLOWER_VOICES];
 hb_input_intent follower_queue_input[64];
 uint8_t follower_input_held[2][128];
@@ -1021,6 +1023,8 @@ static int hb_resolve_follower_reference_root(Inst *instance,int *root_out){
     }
     return hb_infer_follower_root(instance,root_out);
 }
+#define HB_CONTENT_STRINGS 10
+static int hb_map_string(Inst *instance,hb_harmony_t harmony,int source);
 static int hb_map_follower_note_unoperated(Inst *instance,int source_note);
 static int hb_joint_key_zone(const Inst *instance){
     return !g_sc_pad_mask||(instance->movy_track>=0&&instance->movy_track<16&&(g_sc_pad_mask&(1u<<instance->movy_track)));
@@ -1963,6 +1967,8 @@ static void hb_trail_boundary(Inst *instance){
 /* Internal subscribers augment the existing stock-track MIDI broadcast.
    Hosted HB instances share this module, like the existing harmony bus. */
 static void hb_receiver_reset(Inst *receiver){
+    if(receiver->receiver_bend_source)receiver->receiver_bend_reset=1;
+    receiver->receiver_bend_source=0;
     for(int pitch=0;pitch<128;pitch++)if(receiver->receiver_sounding[pitch])receiver->role_flush_pending[pitch]=1;
     receiver->role_flush_cursor=0;receiver->receiver_count=0;
     memset(receiver->receiver_refs,0,sizeof(receiver->receiver_refs));
@@ -1973,6 +1979,7 @@ static void hb_receiver_remove_source(Inst *source){
     if(id<0||id>=HB_MAX_INSTANCES)return;
     for(int i=0;i<HB_MAX_INSTANCES;i++){
         Inst *r=&g_pool[i];if(!r->used||r->role!=3)continue;
+        if(r->receiver_bend_source==id+1){r->receiver_bend_source=0;r->receiver_bend_reset=1;}
         int write=0;
         for(int q=0;q<r->receiver_count;q++)if(r->receiver_queue[q].source!=id)r->receiver_queue[write++]=r->receiver_queue[q];
         r->receiver_count=write;
@@ -1998,12 +2005,14 @@ static int hb_send_render_raw(Inst *source,const uint8_t input_packet[4],int sup
         scaled_packet[3]=(uint8_t)(velocity<1?1:velocity>127?127:velocity);
     }
     int id=(int)(source-g_pool),channel=packet[1]&15;
-    if(source->role!=3&&id>=0&&id<HB_MAX_INSTANCES){
+    int message_type=packet[1]&0xf0;
+    if(source->role!=3&&id>=0&&id<HB_MAX_INSTANCES&&
+       (message_type==0x80||message_type==0x90||message_type==0xa0||message_type==0xb0||message_type==0xe0)){
         for(int i=0;i<HB_MAX_INSTANCES;i++){
             Inst *r=&g_pool[i];
             if(!r->used||r->role!=3||r->source_channel!=channel)continue;
             if(r->receiver_count>=256){hb_receiver_reset(r);continue;} // fail closed, no hanging voices
-            r->receiver_queue[r->receiver_count++]=(hb_rx_event){(uint8_t)id,packet[2],packet[3],(uint8_t)((packet[1]&0xf0)==0xb0?2:((packet[1]&0xf0)==0x90&&packet[3]>0))};
+            r->receiver_queue[r->receiver_count++]=(hb_rx_event){(uint8_t)id,packet[2],packet[3],(uint8_t)(message_type==0xe0?4:message_type==0xb0?2:message_type==0xa0?3:(message_type==0x90&&packet[3]>0))};
         }
     }
     if(suppress_external)return 0; // preserve stock-channel self-echo guard
@@ -2047,7 +2056,7 @@ static void hb_motion_flush_render(Inst *instance){
 }
 static int hb_send_render(Inst *source,const uint8_t packet[4],int suppress_external){
     if(source->movy_track>=0)suppress_external=0;
-    if(!g_global_operation_transpose&&!source->motion_render.transpose.current&&!source->motion_render.transpose.stage&&!source->motion_render.strict_ownership&&!source->motion_event_owner&&hb_rr_pattern(source)<2&&!hb_rr_active(&source->motion_render.rhythm)&&!hb_mo_enabled(&source->motion)&&!source->motion_render.owned&&!source->motion_render.count)
+    if(!source->motion_render.blend.mode&&!source->motion_render.blend.dirty&&!g_global_operation_transpose&&!source->motion_render.transpose.current&&!source->motion_render.transpose.stage&&!source->motion_render.strict_ownership&&!source->motion_event_owner&&hb_rr_pattern(source)<2&&!hb_rr_active(&source->motion_render.rhythm)&&!hb_mo_enabled(&source->motion)&&!source->motion_render.owned&&!source->motion_render.count)
         return hb_send_render_raw(source,packet,suppress_external);
     source->motion_render_suppress[packet[1]&15]=suppress_external;
     hb_motion_output(source,&source->motion_render,packet+1);
@@ -2058,8 +2067,13 @@ static int hb_receiver_tick(Inst *r,uint8_t output[][3],int lengths[],int capaci
     int consumed=0,emitted=0;
     while(consumed<r->receiver_count&&emitted<capacity){
         hb_rx_event e=r->receiver_queue[consumed++];
+        if(e.on==4){r->receiver_bend_source=((e.velocity<<7)|e.pitch)==8192?0:e.source+1;output[emitted][0]=0xe0;output[emitted][1]=e.pitch;output[emitted][2]=e.velocity;lengths[emitted++]=3;continue;}
         if(e.on==2){output[emitted][0]=0xb0;output[emitted][1]=e.pitch;output[emitted][2]=e.velocity;lengths[emitted++]=3;continue;}
         uint8_t *refs=&r->receiver_refs[e.source][e.pitch];
+        if(e.on==3){
+            if(*refs){output[emitted][0]=0xa0;output[emitted][1]=e.pitch;output[emitted][2]=e.velocity;lengths[emitted++]=3;}
+            continue;
+        }
         if(e.on){
             if(*refs==255){hb_receiver_reset(r);return emitted;}
             ++*refs;r->receiver_sounding[e.pitch]=1;
@@ -2884,6 +2898,7 @@ static int hb_map_follower_reference_note(Inst *instance,int source_note,hb_harm
    At MIDI limits fold by octaves, preserving the selected pitch class/role. */
 static int hb_map_follower_note_unoperated(Inst *instance,int source_note){
     hb_harmony_t detected=hb_key_harmony(instance,hb_render_harmony(instance));
+    if(instance->content_map==HB_CONTENT_STRINGS)return hb_map_string(instance,detected,source_note);
     hb_harmony_t target=detected;
     if(instance->content_map==2)target.pitch_mask=0x0FFFu;
     else if(instance->content_map==1)target=hb_follower_scale_target(instance,detected);
@@ -3258,6 +3273,11 @@ static hb_approach_result hb_resolve_chord_approach(Inst *instance,int target_no
         while(root_note<0)root_note+=12;while(root_note>127)root_note-=12;
     return (hb_approach_result){root_note,intent_kind,intent_target,intent_minor,target_scale,config};
 }
+static void hb_player_voice_operations(Inst *instance,int *notes,int count){
+    hb_voicing_rotate(notes,count,instance->chord_rotation_steps);
+    hb_chord_spread(notes,count,instance->chord_spread_steps);
+}
+#include "../../../src/chord_strings.h"
 static void hb_player_note_on_config(Inst *instance,int source_note,int channel,int velocity,const hb_cp_config *onset){
     hb_chord_player *player=&instance->player;
     int pair_input=instance->chord_pair_render,pair_top=instance->chord_pair_top;
@@ -3506,7 +3526,7 @@ static void hb_player_note_on_config(Inst *instance,int source_note,int channel,
         if(instance->role==0)root=mod12(hb_key_map(voice_context,60+root));
         voice_count=hb_cp_root_below(pitches,voice_count,root);
     }
-    if(config.mode&&!pair_input)hb_chord_spread(pitches,voice_count,instance->chord_spread_steps);
+    if(config.mode&&!pair_input)hb_player_voice_operations(instance,pitches,voice_count);
     if(!hb_cp_on_origin(player,source_note,channel,velocity,pitches,voice_count,instance->movy_playback!=0))return;
     for(int index=0;index<HB_CP_KEYS;index++){
         hb_cp_key *key=&player->keys[index];
@@ -3949,8 +3969,8 @@ static void hb_reharmonize_held_chords(Inst *instance){
         hb_cp_config onset_config=key->onset_config;hb_chord_range_config(&onset_config,hb_chord_register_for(instance,harmony));
         hb_input_intent saved_input=hb_input_get(instance,key->source);
         hb_input_set(instance,key->source,(hb_input_intent){key->input_degree,key->input_target,key->input_shift,key->input_token});
-        /* Exact pitch/channel continuity is limited to this existing owner.
-           Explicit attacks, arp/strum and rhythmic gates keep their articulation. */
+        /* A harmonic refresh can retain exact voices in Together playback.
+           A new strike or a rhythmic articulation still owns its attack. */
         int previous_preserve=player->preserve_revoice;
         player->preserve_revoice=instance->retrigger_held==2&&hb_cp_playback(player)==0&&!player->rhythm.pattern&&!key->rhythm_baked;
         hb_player_note_on_config(instance,key->source,key->channel,key->velocity,&onset_config);
@@ -4476,6 +4496,9 @@ static int hb_emit_role_change_flush(Inst *instance,uint8_t output[][3],int leng
         lengths[emitted]=3;
         emitted++;
     }
+    if(instance->receiver_bend_reset&&emitted<max_output){
+        output[emitted][0]=0xe0;output[emitted][1]=0;output[emitted][2]=64;lengths[emitted++]=3;instance->receiver_bend_reset=0;
+    }
     /* Leave an exhausted queue at its end. Every producer resets the cursor
        when adding releases; an idle audio tick need not rescan 128 zeros. */
     return emitted;
@@ -4483,8 +4506,8 @@ static int hb_emit_role_change_flush(Inst *instance,uint8_t output[][3],int leng
 static void hb_ap_clear(Inst *instance);
 static void hb_clear_instance_note_state(Inst *instance){
     if(!instance)return;
-    instance->chord_spread_steps=instance->chord_spread_applied=0;
-    memset(instance->chord_spread_values,0,sizeof(instance->chord_spread_values));
+    instance->chord_spread_steps=instance->chord_spread_applied=instance->chord_rotation_steps=instance->chord_rotation_applied=0;
+    memset(instance->chord_voicing_values,0,sizeof(instance->chord_voicing_values));
     instance->selection_pending=0;
     hb_ap_clear(instance);
     instance->approach_rows.down=instance->approach_rows.knob_down=instance->approach_rows.step_down=0;instance->approach_rows.performance=instance->approach_rows.latch=instance->approach_rows.motif_latch=0;instance->approach_rows.bank_armed=-1;memset(instance->approach_rows.swallow,0,sizeof(instance->approach_rows.swallow));
@@ -4694,6 +4717,8 @@ static void hb_capture_input_intent(Inst *instance,int note,unsigned long long *
             ((unsigned long long)(destination_scale<0?31:destination_scale)<<36);
     }
 }
+#include "../../../src/note_pressure.h"
+
 static int process_core(void *value,const uint8_t *input,int length,uint8_t output[][3],int lengths[],int max_output){Inst *instance=(Inst*)value;if(!instance||!input||length<1)return 0;hb_auto_chord_repeat_sync(instance);hb_movy_refresh();hb_next_touch_clear_expired(instance);g_bus.global_process_count++;g_bus.global_last_status=input[0];g_bus.global_last_instance=hb_instance_index(instance);
 if(input[0]==0xFC){
     hb_stop_instance_note_state(instance);
@@ -4732,6 +4757,9 @@ if(status==0xA0&&length>=3&&instance->role<2&&(hb_cp_playback(&instance->player)
         if(key->used&&key->held&&key->source==source&&key->channel==channel&&key->playback_origin==(instance->movy_playback!=0))key->velocity=velocity;
     }
     return 0;
+}
+if(status==0xA0&&length>=3&&instance->role<2&&hb_source_channel_matches(instance,input[0]&15)){
+    hb_note_pressure(instance,input);return 0;
 }
 if(is_on&&!instance->movy_playback&&instance->movy_pad_pending==(input[1]&127)+1&&!hb_approach_pad_enabled(instance)){
     instance->movy_pad_pending=0;return 0;
@@ -5193,8 +5221,9 @@ static void hb_prepare_conductors(int frames,int sample_rate){
 }
 
 static int hb_player_tick(Inst *instance,uint8_t output[][3],int lengths[],int max_output){
-    if(instance->chord_spread_steps!=instance->chord_spread_applied){
+    if(instance->chord_spread_steps!=instance->chord_spread_applied||instance->chord_rotation_steps!=instance->chord_rotation_applied){
         instance->chord_spread_applied=instance->chord_spread_steps;
+        instance->chord_rotation_applied=instance->chord_rotation_steps;
         hb_register_refresh_for(instance,1);
     }
     hb_chord_player *player=&instance->player;
@@ -5402,6 +5431,8 @@ static int process_with_actions(void *value,const uint8_t *input,int length,uint
 }
 /* Chord + Arp one-shots belong to the first physical target after arming.
    Generated notes, clip playback and spatial approaches cannot consume them. */
+#include "../../../src/operation_input.h"
+#include "../../../src/field_operations.h"
 static void hb_gesture_target_input(Inst *instance,const uint8_t *input,int length){
     if(length<3||instance->role>=2||instance->movy_playback||instance->synthetic_advance)return;
     int type=input[0]&0xf0,source=input[1]&127,channel=input[0]&15;
@@ -5434,9 +5465,10 @@ static void hb_gesture_target_input(Inst *instance,const uint8_t *input,int leng
 }
 static void hb_gesture_finish_use(Inst *instance){
     if(instance->synthetic_advance)return;
+    hb_operation_note_finish(instance);
     unsigned long long once=(instance->motion.gesture_once|instance->motion.gesture_down)&~instance->motion.gesture_persistent;
     unsigned long long target_lanes=0;
-    for(int lane=0;lane<HB_MOTION_LANES;lane++)if(instance->motion.lanes[lane].operation==HB_MO_AUTO_CHORD_REPEAT)target_lanes|=1ULL<<lane;
+    for(int lane=0;lane<HB_MOTION_LANES;lane++)if((instance->motion.lanes[lane].operation==HB_MO_AUTO_CHORD_REPEAT||hb_mo_input_kind(instance->motion.lanes[lane].operation)))target_lanes|=1ULL<<lane;
     unsigned long long mask=once&target_lanes&instance->motion.gesture_target_released;
     if(instance->player.release_ms!=0)for(int lane=0;lane<HB_MOTION_LANES;lane++)if(mask&(1ULL<<lane)){
         int owner=instance->motion.gesture_target_owner[lane]-1,waiting=0;
@@ -5504,25 +5536,28 @@ static int process_key_base(void *value,const uint8_t *input,int length,uint8_t 
    Standalone hosts without the barrier retain the full original traversal. */
 static void hb_key_operations_sync_instance(Inst *instance){
     if(!instance->used)return;
+    hb_note_blend_sync(instance);
     if(instance->role>=2){
-        instance->chord_spread_steps=0;memset(instance->chord_spread_values,0,sizeof(instance->chord_spread_values));
+        instance->chord_spread_steps=instance->chord_rotation_steps=0;memset(instance->chord_voicing_values,0,sizeof(instance->chord_voicing_values));
         int changed=0;for(int lane=0;lane<16;lane++)changed|=instance->global_operation_values[lane];
         if(changed){memset(instance->global_operation_values,0,sizeof(instance->global_operation_values));hb_global_operation_resolve();}
         return;
     }
-    unsigned manual=0;int changed=0,spread=0;
+    unsigned manual=0;int changed=0,spread=0,rotation=0;
     int index=(int)(instance-g_pool);
     int parallel=0,override_scope=0;
     unsigned long long active=0;
     for(int lane=0;lane<HB_MOTION_USER_LANES;lane++){
         int operation=instance->motion.lanes[lane].operation;
-        int shift=0,spread_value=0;double amount=0;
-        if(operation==HB_MO_CHORD_SPREAD&&hb_mo_value_at(&instance->motion,lane,hb_motion_position(instance),hb_motion_condition_position(),0,&amount)){
-            spread_value=hb_mo_clamp(hb_mo_round(amount),-12,12);
-            if((instance->motion.pressure_active&(1ULL<<lane))&&amount!=0&&fabs(amount-instance->chord_spread_values[lane])<.65)
-                spread_value=instance->chord_spread_values[lane];
+        int shift=0,voicing_value=0;double amount=0;
+        if(hb_mo_voicing_operation(operation)&&hb_mo_value_at(&instance->motion,lane,hb_motion_position(instance),hb_motion_condition_position(),0,&amount)){
+            voicing_value=hb_mo_clamp(hb_mo_round(amount),-12,12);
+            if((instance->motion.pressure_active&(1ULL<<lane))&&amount!=0&&fabs(amount-instance->chord_voicing_values[lane])<.65)
+                voicing_value=instance->chord_voicing_values[lane];
         }
-        instance->chord_spread_values[lane]=spread_value;spread+=spread_value;
+        instance->chord_voicing_values[lane]=voicing_value;
+        if(operation==HB_MO_CHORD_SPREAD)spread+=voicing_value;
+        if(operation==HB_MO_VOICING_ROTATE)rotation+=voicing_value;
         if(operation==HB_MO_GLOBAL_TRANSPOSE){
             if((instance->motion.held|instance->motion.sequence_held|instance->motion.pressure_active)&(1ULL<<lane))manual|=1u<<lane;
             if(hb_mo_value_at(&instance->motion,lane,hb_motion_position(instance),hb_motion_condition_position(),0,&amount)){
@@ -5552,6 +5587,7 @@ static void hb_key_operations_sync_instance(Inst *instance){
         if(operation==HB_MO_PARALLEL_SCALE)parallel=1;
     }
     instance->chord_spread_steps=hb_mo_clamp(spread,-12,12);
+    instance->chord_rotation_steps=hb_mo_clamp(rotation,-12,12);
     if(manual!=instance->global_operation_manual){instance->global_operation_manual=manual;changed=1;}
     if(changed)hb_global_operation_resolve();
     instance->key_lane_active=active;
@@ -5587,6 +5623,7 @@ static int process(void *value,const uint8_t *input,int length,uint8_t output[][
             instance->physical_velocity[channel][note]=input[2];instance->physical_target=(unsigned short)(channel*128+note+1);
         }
     }
+    hb_operation_note_input(instance,input,length);
     hb_key_operations_sync();
     int on=input&&length>=3&&(input[0]&0xf0)==0x90&&input[2];
     if(on){int owner=(input[1]&127)+(instance->movy_playback?128:0);instance->trail_input[owner]=++instance->trail_serial;}
@@ -5652,7 +5689,7 @@ static int tick_base(void *value,int frames,int sample_rate,uint8_t output[][3],
     int field_owner=0;while(field_owner<HB_MAX_INSTANCES&&!g_pool[field_owner].used)field_owner++;
     if(!g_field_managed_clock&&field_owner<HB_MAX_INSTANCES&&instance==&g_pool[field_owner]&&frames>0&&sample_rate>0){
         double bpm=hb_host_bpm();
-        hb_nf_advance((double)frames/sample_rate,bpm);
+        hb_field_operations_sync();hb_nf_advance((double)frames/sample_rate,bpm);
     }
     hb_mt_choice_advance(instance,frames>0&&sample_rate>0?(double)frames/sample_rate:0);
     hb_gesture_finish_use(instance);
@@ -5660,11 +5697,12 @@ static int tick_base(void *value,int frames,int sample_rate,uint8_t output[][3],
     else for(int index=0;index<HB_MAX_INSTANCES;index++)if(g_pool[index].used)hb_auto_chord_repeat_sync(&g_pool[index]);
     hb_ap_refresh(instance);
     if(frames>0&&sample_rate>0){double bpm=hb_host_bpm();instance->motion_beat+=(double)frames*bpm/(60.0*sample_rate);instance->approach_rows.pressure_clock+=(double)frames*1000.0/sample_rate;}
+    if(frames>0&&sample_rate>0){hb_nb_tick(&instance->motion_local.blend,(double)frames/sample_rate);hb_nb_tick(&instance->motion_render.blend,(double)frames/sample_rate);}
     hb_motion_tick_routes(instance);
     /* Receiver already owns shared rendered gates. Only drain this route while
        a previous Conductor/Follower role still has pending output. */
     if(instance->role>=2&&!instance->player.sounding_count&&!instance->motion_local.owned&&
-       !instance->motion_local.count&&!hb_rr_active(&instance->motion_local.rhythm))
+       !instance->motion_local.count&&!instance->motion_local.blend.dirty&&!hb_rr_active(&instance->motion_local.rhythm))
         return tick_core(value,frames,sample_rate,output,lengths,capacity);
     uint8_t pending[128][3];int sizes[128];
     int room=(HB_MOTION_QUEUE-instance->motion_local.count)/2;if(room>128)room=128;
@@ -5953,6 +5991,7 @@ if(!strcmp(key,"render_velocity_gain")){
     return;
 }
 
+if(!strcmp(key,"motion_cloud_input")){hb_operation_cloud_input(&instance->motion,parameter);return;}
 int touch_slot=hb_mo_slot_key(key,"follow_touch_");if(touch_slot>=0&&touch_slot<9){int lanes[9];memcpy(lanes,g_touch_lanes,sizeof(lanes));lanes[touch_slot]=hb_cp_clamp(parse_i(parameter,lanes[touch_slot]),1,16);hb_touch_publish(lanes);return;}
 hb_next_touch_clear_expired(instance);
 int next_lane=hb_mo_slot_key(key,"motion_gesture_");if(next_lane<0)next_lane=hb_mo_slot_key(key,"motion_hold_");
@@ -5989,6 +6028,7 @@ if(hb_mo_set(&instance->motion,key,parameter)){
     instance->next_touch_mask&=(instance->motion.held|instance->motion.gesture_down|instance->motion.gesture_latched|hb_mo_pending_lanes(&instance->motion))&~instance->motion.gesture_persistent;
     if(!strncmp(key,"motion_",7)&&strncmp(key,"motion_gesture_",15)&&strncmp(key,"motion_hold_",12)&&
        strcmp(key,"motion_host")&&strcmp(key,"motion_release")&&strcmp(key,"motion_sequence_mask"))hb_motion_publish_settings(instance);
+    hb_ap_refresh(instance);
     hb_key_operations_sync();
     hb_mo_repeat_cancel(&instance->motion_local,&instance->motion,0);
     hb_mo_repeat_cancel(&instance->motion_render,&instance->motion,0);hb_motion_flush_render(instance);return;
@@ -6133,11 +6173,11 @@ if(hb_cp_enabled(&instance->player)&&(!strcmp(key,"render_channel")||!strcmp(key
 if(!strcmp(key,"hb_movy_block")){
     unsigned long long block=0;int frames=0,rate=0,bypassed=0;
     int fields=sscanf(parameter,"%llu,%d,%d,%d",&block,&frames,&rate,&bypassed);
-    if(fields==4&&frames>0&&rate>0){instance->field_managed=1;g_field_managed_clock=1;}
+    if(fields==4&&frames>0&&rate>0){instance->field_managed=1;instance->field_mod[0].bypassed=bypassed!=0;g_field_managed_clock=1;}
     if(sscanf(parameter,"%llu,%d,%d",&block,&frames,&rate)==3&&frames>0&&rate>0&&
        (!g_conductor_block_ready||block!=g_conductor_block_id)){
         hb_movy_refresh();
-        if(g_field_managed_clock){double bpm=hb_host_bpm();hb_nf_advance((double)frames/rate,bpm);}
+        if(g_field_managed_clock){double bpm=hb_host_bpm();hb_field_operations_sync();hb_nf_advance((double)frames/rate,bpm);}
         g_conductor_block_id=block;g_conductor_block_ready=1;
         hb_prepare_conductors(frames,rate);
         if(HB_SCOPED_TICK_SYNC){
@@ -6275,6 +6315,7 @@ if(!strcmp(key,"track_role")||!strcmp(key,"role")){
     else if(!strcmp(parameter,"Non-Avoid"))value=7;
     else if(!strcmp(parameter,"123567"))value=8;
     else if(!strcmp(parameter,"Raised-Avoid"))value=9;
+    else if(!strcmp(parameter,"Chord Strings"))value=HB_CONTENT_STRINGS;
     instance->content_map=value;
 }else if(!strcmp(key,"travel_map")){static const char *opts[]={"Relative","Closest Scale Tone","Upward","Closest Split","Downward","Direct","Closest Split Chromatic","None","Nearest Octave","Closest Chord Tone"};if(instance->travel_map==6)instance->chromatic_map=1;instance->travel_map=!strcmp(parameter,"Closest Split 2")?6:(!strcmp(parameter,"Closest")?1:enum_index(parameter,opts,10,instance->travel_map));}else if(!strcmp(key,"chromatic_map")){instance->chromatic_map=enum_index(parameter,MO_SWITCH,2,hb_chromatic_travel(instance));if(instance->travel_map==6)instance->travel_map=3;}else if(!strcmp(key,"split_map")){static const char *opts[]={"Harm. / Out","135 / 2467","1357 / 246","Act. / Out"};instance->follower_split_map=enum_index(parameter,opts,4,instance->follower_split_map);}else if(!strcmp(key,"approach")){instance->approach_control=enum_index(parameter,APPROACH_OPTS,3,HB_APPROACH_OFF);instance->approach_pad_armed=HB_APPROACH_OFF;}else if(!strcmp(key,"approach_mode")){instance->approach_mode=0;instance->approach_pad_armed=HB_APPROACH_OFF;instance->approach_below_held=0;instance->approach_above_held=0;}else if(!strcmp(key,"map_target"))instance->map_target=enum_index(parameter,MAP_TARGET_OPTS,2,instance->map_target);else if(!strcmp(key,"source_channel")){int idx=enum_index(parameter,SOURCE_CH_OPTS,17,instance->source_channel+1);if(instance->source_channel!=idx-1)hb_ap_clear(instance);instance->source_channel=idx-1;instance->resolved_source_channel=-1;}else if(!strcmp(key,"render_channel")){hb_mo_panic(&instance->motion_render);hb_motion_flush_render(instance);hb_receiver_remove_source(instance);int idx=enum_index(parameter,RENDER_CH_OPTS,17,instance->render_channel+1);instance->render_channel=idx-1;}else if(!strcmp(key,"quant_timing")){/* follower-render timing only */g_bus.quant_timing=enum_index(parameter,QUANT_GRID_OPTS,8,g_bus.quant_timing);g_quant_restored=1;}else if(!strcmp(key,"chord_timing")){/* follower-render timing only */g_bus.chord_timing=!strcmp(parameter,"Free")?0:enum_index(parameter,TIMING_OPTS,8,g_bus.chord_timing);g_bus.chord_timescale=0;for(int index=0;index<HB_MAX_INSTANCES;index++)if(g_pool[index].used){int limit=hb_arp_phase_limit(g_pool[index].player.config.rate);g_pool[index].player.config.note_phase=hb_cp_clamp(g_pool[index].player.config.note_phase,-limit,limit);}}else if(!strcmp(key,"anticipation")){/* follower-render timing only */g_bus.anticipation=enum_index(parameter,ANTICIPATION_OPTS,6,g_bus.anticipation);}else if(!strcmp(key,"boundary_buffer_ms")){/* follower-render capture window only */int parsed=parse_i(parameter,instance->boundary_buffer_ms);for(int division=0;division<9;division++)if(!strcmp(parameter,BUFFER_DIVISIONS[division]))parsed=-division-1;if(parsed< -9)parsed=0;if(parsed>1000)parsed=1000;instance->boundary_buffer_ms=parsed;g_buffer_restored=1;}else if(!strcmp(key,"analysis_release_ms")){int parsed=parse_i(parameter,g_bus.analysis_release_ms);if(parsed<0)parsed=0;if(parsed>500)parsed=500;g_bus.analysis_release_ms=parsed;}else if(!strcmp(key,"follower_scale")){hb_set_shared_follower_scale(enum_index(parameter,FOLLOWER_SCALE_OPTS,HB_SCALE_COUNT,hb_shared_follower_scale()));}else if(!strcmp(key,"context")){g_bus.context=enum_index(parameter,CONTEXT_OPTS,7,g_bus.context);g_bus.stability=hb_context_to_legacy_stability(g_bus.context);}else if(!strcmp(key,"chord_timescale"))g_bus.chord_timescale=enum_index(parameter,TIMESCALE_OPTS,6,g_bus.chord_timescale);else if(!strcmp(key,"stability"))g_bus.stability=enum_index(parameter,STABILITY_OPTS,3,g_bus.stability);else if(!strcmp(key,"accidentals")){int previous=g_bus.accidentals;g_bus.accidentals=enum_index(parameter,ACCIDENTAL_OPTS,7,g_bus.accidentals);if(g_bus.accidentals==0&&previous!=0)g_bus.auto_spell_locked=0;}else if(!strcmp(key,"root_policy"))g_bus.global_root_policy=enum_index(parameter,POLICY_OPTS,3,g_bus.global_root_policy);else if(!strcmp(key,"explicit_root"))g_bus.global_explicit_root=enum_index(parameter,PC_OPTS,12,g_bus.global_explicit_root);else if(!strcmp(key,"input_root"))g_bus.global_input_root=enum_index(parameter,PC_OPTS,12,g_bus.global_input_root);else if(!strcmp(key,"transpose")){int parsed=parse_i(parameter,g_bus.global_transpose);if(parsed<-24)parsed=-24;if(parsed>24)parsed=24;hb_set_master_transpose(parsed);}else if(!strcmp(key,"window_ms")){int parsed=parse_i(parameter,g_bus.inference_window_ms);if(parsed<0)parsed=0;if(parsed>500)parsed=500;g_bus.inference_window_ms=parsed;}else if(!strcmp(key,"state"))hb_restore_state(instance,parameter);}
 static void hb_restore_state(Inst *instance,const char *state){
@@ -6440,7 +6481,7 @@ static void hb_restore_state(Inst *instance,const char *state){
         /* First restored copy wins; later UI rehydration cannot undo a live global edit.
            New states serialize the same shared value from every instance. */
         if(values[19]>=-9&&values[19]<=1000){instance->boundary_buffer_ms=values[19];g_buffer_restored=1;}
-        if(values[21]>=0&&values[21]<10)instance->content_map=values[21];
+        if(values[21]>=0&&values[21]<=HB_CONTENT_STRINGS)instance->content_map=values[21];
         if(values[22]>=0&&values[22]<10)instance->travel_map=values[22];
         /* Old conductor defaults must not win over the first saved follower.
            Once restored/edited, stale track copies cannot change the input key. */
@@ -6615,6 +6656,11 @@ static void hb_restore_state(Inst *instance,const char *state){
     const char *extension_suffix=strstr(state,";ce1,");int extension_treatment=0;
     if(extension_suffix&&sscanf(extension_suffix,";ce1,%d",&extension_treatment)==1&&
        extension_treatment>=0&&extension_treatment<=1)config.extension_treatment=extension_treatment;
+    const char *blend_suffix=strstr(state,";nb1,");int blend_mode=0;
+    if(blend_suffix&&sscanf(blend_suffix,";nb1,%d",&blend_mode)!=1)blend_mode=0;
+    if(blend_mode<0||blend_mode>5)blend_mode=0;
+    instance->note_blend_base=blend_mode;
+    hb_nb_mode(&instance->motion_local.blend,blend_mode);hb_nb_mode(&instance->motion_render.blend,blend_mode);
     const char *register_suffix=strstr(state,";cr1,");int register_value=99;
     if(register_suffix)sscanf(register_suffix,";cr1,%d",&register_value);
     instance->chord_register=register_value==99||(register_value>=1000&&register_value<=1127)?register_value:hb_cp_clamp(register_value,-3,3);
@@ -6973,6 +7019,10 @@ static hb_harmony_t hb_opening_harmony(void){
 static __attribute__((noinline)) int get_param_full(void *value,const char *key,char *buffer,int length);
 static int get_param(void *value,const char *key,char *buffer,int length){
     Inst *instance=(Inst*)value;if(!instance||!key||!buffer||length<2)return -1;
+    if(!strcmp(key,"chord_strings_view"))return hb_string_view(instance,buffer,length);
+    if(!strcmp(key,"motion_cloud_transform"))return hb_operation_cloud_transform(instance,buffer,length);
+    if(!strcmp(key,"motion_cloud_hold"))return snprintf(buffer,length,"%u",!instance->field_mod[0].bypassed?hb_operation_cloud_hold(&instance->motion):0);
+    if(!strcmp(key,"note_blend"))return snprintf(buffer,length,"%s",HB_NOTE_BLEND_NAMES[instance->note_blend_base]);
     if(!strcmp(key,"sequence_input_1")||!strcmp(key,"sequence_input_2"))return snprintf(buffer,length,"%.9f",instance->sequence_input[key[15]-'1']);
 /* Read the effective values without the chain's plain-key/base interception.
    This observation never advances an oscillator, field, or sequence. */
@@ -7353,6 +7403,8 @@ if(!strcmp(key,"state")){
     used+=snprintf(buffer+used,(size_t)(length-used),";pd1,%d,%d,%d,%d,%d",g_pad_settings[0],g_pad_settings[1],g_pad_settings[2],g_pad_settings[3],g_pad_settings[4]);
     if(used<0||used>=length)return used;
     used+=snprintf(buffer+used,(size_t)(length-used),";ce1,%d;cqd1,%d,%d;cr1,%d",instance->player.config.extension_treatment,instance->chord_queue_depth,instance->chord_queue_loop,instance->chord_register);
+    if(used<0||used>=length)return used;
+    used+=snprintf(buffer+used,(size_t)(length-used),";nb1,%d",instance->note_blend_base);
     if(used<0||used>=length)return used;
     used+=snprintf(buffer+used,(size_t)(length-used),";dc1,%d",instance->dominant_color_family);
     if(used<0||used>=length)return used;
@@ -7884,7 +7936,7 @@ if(!strcmp(key,"follower_role_3"))return snprintf(buffer,(size_t)length,"%s",hb_
 if(!strcmp(key,"follower_role_4"))return snprintf(buffer,(size_t)length,"%s",hb_follower_analysis_role_name(instance,3));
 if(!strcmp(key,"follower_active_count"))return snprintf(buffer,(size_t)length,"%d",hb_follower_analysis_count(instance));if((!strcmp(key,"state")||!strcmp(key,"pad_state_base"))||!strcmp(key,"base_state")||!strcmp(key,"cp_state"))return snprintf(buffer,(size_t)length,"hb16,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",instance->role,instance->mode,instance->map_target,g_bus.inference_window_ms,hb_global_root_policy(),hb_global_explicit_root(),g_bus.global_input_root,g_bus.global_transpose,instance->follower_split_map,g_bus.stability,g_bus.accidentals,instance->render_channel,instance->source_channel,g_bus.chord_timing,g_bus.context,g_bus.clip_context,instance->follow_lookahead_ms,instance->retrigger_held,g_bus.anticipation,instance->boundary_buffer_ms,g_bus.analysis_release_ms,instance->content_map,instance->travel_map,hb_shared_follower_scale(),g_bus.quant_timing);if(!strcmp(key,"track_role")||!strcmp(key,"role"))return snprintf(buffer,(size_t)length,"%s",ROLE_OPTS[instance->role]);if(!strcmp(key,"clip_slot"))return snprintf(buffer,(size_t)length,"%s",CLIP_SLOT_OPTS[g_bus.clip_slot]);if(!strcmp(key,"sensor_sources"))return snprintf(buffer,(size_t)length,"%s","Realtime");if(!strcmp(key,"realtime_route"))return snprintf(buffer,(size_t)length,"%s","Set Track MIDI Out -> Schwung");if(!strcmp(key,"clip_context"))return snprintf(buffer,(size_t)length,"%s","Realtime Only");if(!strcmp(key,"mode"))return snprintf(buffer,(size_t)length,"%s",MODE_OPTS[instance->mode]);
 if(!strcmp(key,"content_map")){
-    static const char *opts[]={"Chord","Scale","Free","135","1357","12357","12356","Non-Avoid","123567","Raised-Avoid"};
+    static const char *opts[]={"Chord","Scale","Free","135","1357","12357","12356","Non-Avoid","123567","Raised-Avoid","Chord Strings"};
     return snprintf(buffer,(size_t)length,"%s",opts[instance->content_map]);
 }
 if(!strcmp(key,"chromatic_map"))return snprintf(buffer,(size_t)length,"%s",MO_SWITCH[hb_chromatic_travel(instance)]);
@@ -7964,6 +8016,12 @@ static void hb_reset_track_defaults(Inst *instance,int track){
 }
 static void set_param(void *value,const char *key,const char *parameter){
     Inst *instance=(Inst*)value;if(!instance||!key||!parameter)return;
+    if(!strcmp(key,"note_blend")){
+        int mode=-1;for(int index=0;index<6;index++)if(!strcmp(parameter,HB_NOTE_BLEND_NAMES[index]))mode=index;
+        if(strlen(parameter)==1&&parameter[0]>='0'&&parameter[0]<='5')mode=parameter[0]-'0';
+        if(mode>=0){instance->note_blend_base=mode;hb_note_blend_sync(instance);hb_motion_flush_render(instance);}
+        return;
+    }
     if(hb_stock_field_set(instance,key,parameter))return;
     if(!strcmp(key,"sequence_input_1")||!strcmp(key,"sequence_input_2")){
         char *end=0;double position=strtod(parameter,&end);

@@ -3,6 +3,7 @@
 #include "../core/include/noise_field.h"
 #include "render_rhythm.h"
 #include "../core/include/output_transpose.h"
+#include "../core/include/note_blend.h"
 #include "chord_player.h"
 /* Sixteen shared lane assignments with per-instance voice ownership. Pure evaluation uses transport position, never a
    mutable random stream, so local and MIDI-render routes make identical choices. */
@@ -13,20 +14,29 @@
 #define HB_MOTION_QUEUE 2048
 #define HB_MOTION_BURSTS 128
 #include "relative_operations.h"
+static int hb_mo_input_kind(int operation){return operation>=0&&operation<HB_MO_OPERATION_COUNT?HB_MO_NOTE_INPUT[operation]:0;}
+static int hb_mo_note_input(int operation){int kind=hb_mo_input_kind(operation);return kind<3?kind:0;}
+static int hb_mo_cloud_input(int operation){return hb_mo_input_kind(operation)==3;}
+static int hb_mo_cloud_shift(int operation){return operation==HB_MO_CLOUD_SHIFT_X||operation==HB_MO_CLOUD_SHIFT_Y;}
+static int hb_mo_cloud_capability(int operation){return hb_mo_cloud_shift(operation)?5:4;}
+static int hb_mo_overlap_input(int operation){return hb_mo_note_input(operation)==2;}
+static int hb_mo_field_operation(int operation){return operation==HB_MO_FIELD_RATE||operation==HB_MO_FIELD_ZOOM||operation==HB_MO_FIELD_OUTPUT;}
+static int hb_mo_immediate_action(int operation){return operation>=0&&operation<HB_MO_OPERATION_COUNT&&HB_MO_IMMEDIATE_ACTION[operation];}
 static int hb_mo_clip_operation(int operation){return (operation>=HB_MO_REPEAT&&operation<=HB_MO_SPEED)||operation==HB_MO_WEAVE;}
 #include "cadences.h"
 static int hb_mo_mixed(int operation){return operation>=HB_MO_MIXED_FIRST&&operation<=HB_MO_MIXED_LAST;}
 static int hb_mo_note_repeat_operation(int operation){return operation==HB_MO_NOTE_REPEAT||operation==HB_MO_REPEAT_DIVISIONS;}
+static int hb_mo_voicing_operation(int operation){return operation==HB_MO_CHORD_SPREAD||operation==HB_MO_VOICING_ROTATE;}
 static int hb_mo_pressure_supported(int operation){
-    return operation==HB_MO_VELOCITY||operation==HB_MO_GATE||operation==HB_MO_PAN||
-        operation==HB_MO_TRANSPOSE||operation==HB_MO_GLOBAL_TRANSPOSE||operation==HB_MO_CHORD_SPREAD||operation==HB_MO_RATCHET||operation==HB_MO_ECHO||hb_mo_note_repeat_operation(operation);
+    return hb_mo_cloud_shift(operation)||hb_mo_field_operation(operation)||operation==HB_MO_VELOCITY||operation==HB_MO_GATE||operation==HB_MO_PAN||
+        operation==HB_MO_ROTATE||operation==HB_MO_TRANSPOSE||operation==HB_MO_GLOBAL_TRANSPOSE||hb_mo_voicing_operation(operation)||operation==HB_MO_RATCHET||operation==HB_MO_ECHO||hb_mo_note_repeat_operation(operation);
 }
 /* Low three choices resolve on release; high three on press. Scope and
    resolution are independent even though the compact knob lists both. */
 static int hb_mo_chord_arp_choice(int amount){return amount>=0&&amount<6?amount:1;}
 typedef struct { int operation,pattern,amount,offset,enabled,grid,cycle,phase,probability,group,evolve,advance,every,from,through,touch_mode,auto_off; int motif_playback,motif_arrival,motif_target,motif_late,motif_grid,motif_completion; hb_cp_config chord_state;int chord_state_valid,chord_input; int field_target,field_low,field_high,field_x,field_y,field_z; } hb_motion_lane;
 typedef struct { hb_motion_lane lanes[HB_MOTION_LANES]; int selected,bypass,host_capabilities,enclosure_lane; unsigned serial,held_serial[HB_MOTION_LANES]; unsigned long long held,sequence_held;
-    unsigned long long pressure_active;double pressure_value[16];int pressure_rate[16];
+    unsigned long long pressure_active;double pressure_value[16];int pressure_rate[16],pressure_rotate[16];
     unsigned revision[HB_MOTION_LANES]; unsigned long long render_flags;
     unsigned long long events[HB_MOTION_LANES+1]; /* final slot snapshots the source-gesture approach */
     const unsigned long long *event_override;
@@ -35,7 +45,7 @@ typedef struct { hb_motion_lane lanes[HB_MOTION_LANES]; int selected,bypass,host
     unsigned long long gesture_down,gesture_used,gesture_was_latched,gesture_latched;
     /* Timestamped host gestures share one detector across knobs and steps. */
     unsigned long long gesture_persistent,gesture_once,gesture_once_used,gesture_was_persistent,gesture_double,gesture_suppressed;
-    unsigned long long gesture_target_released; unsigned short gesture_target_owner[HB_MOTION_LANES];
+    unsigned long long gesture_input_started,gesture_target_released; unsigned short gesture_target_owner[HB_MOTION_LANES];
     int gesture_last_lane,gesture_last_valid,gesture_last_off;double gesture_last_up;
     unsigned gesture_serial[HB_MOTION_GESTURES]; int gesture_operation[HB_MOTION_GESTURES],gesture_mode[HB_MOTION_GESTURES],gesture_threshold[HB_MOTION_GESTURES];
     unsigned tap_mask,tap_serial[19]; int tap_owner[19],tap_policy[19],enclosure_auto_off; int tap_first,tap_started,enclosure_step,cadence_program;
@@ -49,6 +59,7 @@ typedef struct {
 } hb_motion_burst;
 typedef struct {
     hb_output_transpose transpose;
+    hb_note_blend blend;
     hb_rr_route rhythm; double rhythm_now,rhythm_delay; int rhythm_enabled;
     hb_motion_owner owners[HB_MOTION_OWNERS];
     hb_motion_burst bursts[HB_MOTION_BURSTS];
@@ -84,7 +95,7 @@ static void hb_mo_defaults(hb_motion_config *config){memset(config,0,sizeof(*con
     config->lanes[32].amount=100;config->lanes[32].auto_off=1;
 
 }
-static void hb_mo_route_init(hb_motion_route *route){memset(route,0,sizeof(*route));for(int channel=0;channel<16;channel++)route->base_pan[channel]=64;}
+static void hb_mo_route_init(hb_motion_route *route){memset(route,0,sizeof(*route));hb_nb_init(&route->blend);for(int channel=0;channel<16;channel++)route->base_pan[channel]=64;}
 /* ra1 event words store an operation outcome, never an output MIDI pitch.
    Bit 63 distinguishes snapshots from ordinary advancing event counters. */
 #define HB_MO_RECORDED (1ULL<<63)
@@ -125,6 +136,7 @@ static int hb_mo_lane_active(const hb_motion_config *config,int index){
     unsigned long long word=hb_mo_recorded_word(config,index);
     if(word)return hb_mo_word_operation(word)!=0;
     int operation=config->lanes[index].operation;
+    if(hb_mo_cloud_input(operation)&&config->host_capabilities<hb_mo_cloud_capability(operation))return 0;
     if(operation==HB_MO_DRUM_FILL)return 0; /* Host-owned one-shot; never process pitched input. */
     if(hb_mo_clip_operation(operation)&&
         (!config->host_capabilities||(config->host_capabilities<2&&!((config->held|config->sequence_held)&(1ULL<<index)))))return 0;
@@ -215,6 +227,7 @@ static unsigned long long hb_mo_pending_lanes(const hb_motion_config *config){
     return mask;
 }
 static void hb_mo_end_lanes(hb_motion_config *config,unsigned long long mask){
+    config->gesture_input_started&=~mask;
     config->gesture_target_released&=~mask;
     for(int lane=0;lane<HB_MOTION_LANES;lane++)if(mask&(1ULL<<lane))config->gesture_target_owner[lane]=0;
     config->held&=~mask;config->gesture_latched&=~mask;
@@ -237,6 +250,7 @@ static void hb_mo_gesture_reset(hb_motion_config *config){
     config->held&=~(config->gesture_down|config->gesture_latched);
     config->gesture_down=config->gesture_used=config->gesture_was_latched=config->gesture_latched=0;
     config->gesture_persistent=config->gesture_once=config->gesture_once_used=0;
+    config->gesture_input_started=0;
     config->gesture_target_released=0;memset(config->gesture_target_owner,0,sizeof(config->gesture_target_owner));
     config->gesture_was_persistent=config->gesture_double=config->gesture_suppressed=0;config->gesture_last_valid=0;
     config->tap_mask=0;config->tap_started=0;config->enclosure_step=0;config->events[HB_MOTION_LANES]=0;
@@ -246,7 +260,7 @@ static void hb_mo_gesture(hb_motion_config *config,int id,int down,int elapsed){
     if(down){
         if(config->gesture_down&bit)return;
         int operation=id<HB_MOTION_LANES?config->lanes[id].operation:id==HB_MOTION_LANES?HB_MO_ABOVE:HB_MO_BELOW;
-        int mode=operation>=HB_MO_RELATIVE_KEY&&operation!=HB_MO_GLOBAL_TRANSPOSE&&operation!=HB_MO_CHORD_SPREAD?0:id<HB_MOTION_LANES?config->lanes[id].touch_mode:2;
+        int mode=hb_mo_immediate_action(operation)?0:id<HB_MOTION_LANES?config->lanes[id].touch_mode:2;
         config->gesture_down|=bit;config->gesture_used&=~bit;
         config->gesture_operation[id]=operation;config->gesture_mode[id]=mode;config->gesture_threshold[id]=g_hb_hold_ms;
         config->gesture_serial[id]=++config->serial;
@@ -500,6 +514,7 @@ static const char *hb_mo_lane_status(const hb_motion_config *config,int lane){
     unsigned long long bit=1ULL<<lane;int operation=config->lanes[lane].operation;
     if(config->gesture_down&bit)return "Held";
     if(config->gesture_persistent&bit)return "Persistent";
+    if(config->gesture_input_started&bit)return "Playing";
     if(config->gesture_once&bit)return "Armed";
     if(config->gesture_latched&bit)return "Latched";
     if((config->held|config->sequence_held)&bit)return "Held";
@@ -517,7 +532,9 @@ static void hb_mo_input(hb_motion_config *config,int pitch,double beat,double gr
     int chord=!config->input_valid||elapsed<0||elapsed>grouping||config->input_notes[pitch];
     if(chord){config->input_valid=1;config->input_beat=beat;memset(config->input_notes,0,sizeof(config->input_notes));}
     config->input_notes[pitch]=1;
-    config->gesture_used|=config->gesture_down;
+    unsigned long long note_gestures=config->gesture_down;
+    for(int lane=0;lane<HB_MOTION_LANES;lane++)if(hb_mo_cloud_input(config->lanes[lane].operation))note_gestures&=~(1ULL<<lane);
+    config->gesture_used|=note_gestures;
     int held=hb_mo_held_modifier(config)||hb_mo_held_secondary(config); /* mark touches used before buffering */
     if(chord){
         int modifier=0,secondary=0;unsigned long long flags=0;
@@ -574,6 +591,12 @@ static int hb_mo_condition(const hb_motion_config *config,int index,double beat)
     int cycle=hb_mo_condition_cycle(lane,beat);
     return cycle>=lane->from&&cycle<=lane->through;
 }
+static double hb_mo_pressure_amount(const hb_motion_lane *lane,double pressure){
+    double low=lane->field_target==2?lane->field_low:
+        (lane->operation==HB_MO_GATE||lane->operation==HB_MO_FIELD_RATE||lane->operation==HB_MO_FIELD_ZOOM)?100:lane->operation==HB_MO_RATCHET?1:0;
+    double high=lane->field_target==2?lane->field_high:lane->amount;
+    return low+(high-low)*pressure;
+}
 /* Return false means do not perform this operation; it never means skip a note. */
 static int hb_mo_value_at(const hb_motion_config *config,int index,double beat,double condition_beat,int voice,double *value){
     unsigned long long word=hb_mo_recorded_word(config,index);
@@ -585,10 +608,8 @@ static int hb_mo_value_at(const hb_motion_config *config,int index,double beat,d
         if(!hb_mo_pressure_supported(pressure_lane->operation))return 0;
         double pressure=config->pressure_value[index];if(pressure<=0)return 0;
         if(hb_mo_note_repeat_operation(pressure_lane->operation)){*value=config->pressure_rate[index];return *value>0;}
-        double low=pressure_lane->field_target==2?pressure_lane->field_low:
-            pressure_lane->operation==HB_MO_GATE?100:pressure_lane->operation==HB_MO_RATCHET?1:0;
-        double high=pressure_lane->field_target==2?pressure_lane->field_high:pressure_lane->amount;
-        *value=low+(high-low)*pressure;return 1;
+        if(pressure_lane->operation==HB_MO_ROTATE){*value=config->pressure_rotate[index];return 1;}
+        *value=hb_mo_pressure_amount(pressure_lane,pressure);return 1;
     }
     /* Recorded overrides returned above; the live lane can be read directly. */
     const hb_motion_lane *lane=&config->lanes[index];
@@ -628,7 +649,7 @@ static void hb_mo_capture(hb_motion_config *config,double beat,double condition,
         int active=hb_mo_value_at(config,lane,beat,condition,voice,&value);
         if(((config->held|config->sequence_held)&(1ULL<<lane))&&(settings.operation==HB_MO_BELOW||settings.operation==HB_MO_ABOVE||settings.operation==HB_MO_CHROM_ABOVE||settings.operation==HB_MO_TRITONE_V))active=0;
         /* Explicitly evolving automatic lanes remain live on replay. */
-        if(settings.operation==HB_MO_CHORD_SPREAD||settings.operation==HB_MO_GLOBAL_TRANSPOSE||hb_mo_note_repeat_operation(settings.operation)||settings.operation==HB_MO_WEAVE||settings.operation==HB_MO_LIVE_HARMONY_OVERRIDE||settings.operation==HB_MO_HARMONY_OVERRIDE||(settings.operation>=HB_MO_RECORD_KEY&&settings.operation<=HB_MO_KEY_RETURN)||settings.operation==HB_MO_KEY_CENTER||settings.operation==HB_MO_PARALLEL_SCALE||settings.operation==HB_MO_AUTO_CHORD_REPEAT||(settings.evolve&&!((config->held|config->sequence_held)&(1ULL<<lane)))){result[lane]=config->events[lane];continue;}
+        if(hb_mo_input_kind(settings.operation)||hb_mo_voicing_operation(settings.operation)||settings.operation==HB_MO_GLOBAL_TRANSPOSE||hb_mo_note_repeat_operation(settings.operation)||settings.operation==HB_MO_WEAVE||settings.operation==HB_MO_LIVE_HARMONY_OVERRIDE||settings.operation==HB_MO_HARMONY_OVERRIDE||(settings.operation>=HB_MO_RECORD_KEY&&settings.operation<=HB_MO_KEY_RETURN)||settings.operation==HB_MO_KEY_CENTER||settings.operation==HB_MO_PARALLEL_SCALE||settings.operation==HB_MO_AUTO_CHORD_REPEAT||(settings.evolve&&!((config->held|config->sequence_held)&(1ULL<<lane)))){result[lane]=config->events[lane];continue;}
         /* Smart lane identities are live-only. The contextual capture layer
            writes the selected existing operation before publishing a note. */
         const hb_ro_definition *definition=hb_ro_motion(settings.operation);
@@ -656,7 +677,7 @@ static int hb_mo_push_owned(hb_motion_route *route,int status,int pitch,int velo
     route->queue[index][0]=(uint8_t)status;route->queue[index][1]=(uint8_t)pitch;route->queue[index][2]=(uint8_t)velocity;route->count++;return 1;
 }
 static int hb_mo_push(hb_motion_route *route,int status,int pitch,int velocity){return hb_mo_push_owned(route,status,pitch,velocity,0);}
-static int hb_mo_pop(hb_motion_route *route,uint8_t message[3]){
+static int hb_mo_pop_transposed(hb_motion_route *route,uint8_t message[3]){
     route->trail_out=0;
     if(hb_ot_pending(&route->transpose,message))return 1;
     for(;;){
@@ -668,6 +689,14 @@ static int hb_mo_pop(hb_motion_route *route,uint8_t message[3]){
             route->head=(route->head+1)%HB_MOTION_QUEUE;route->count--;
         }
         if(hb_ot_message(&route->transpose,message))return 1;
+    }
+}
+static int hb_mo_pop(hb_motion_route *route,uint8_t message[3]){
+    for(;;){
+        route->trail_out=0;
+        if(hb_nb_pop(&route->blend,message))return 1;
+        if(!hb_mo_pop_transposed(route,message))return 0;
+        if(hb_nb_message(&route->blend,message))return 1;
     }
 }
 /* Releasing one source must not silence a different source mapped to that pitch. */
@@ -687,6 +716,7 @@ static void hb_mo_due(hb_motion_route *route,double beat){
 }
 static void hb_mo_panic(hb_motion_route *route){
     hb_ot_panic(&route->transpose);
+    hb_nb_panic(&route->blend);
     memset(route->bursts,0,sizeof(route->bursts));
     route->note_repeat_pending=0;
     for(int index=0;index<HB_MOTION_OWNERS;index++){

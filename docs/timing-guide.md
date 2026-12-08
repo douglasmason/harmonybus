@@ -1,4 +1,28 @@
-HarmonyBus 0.2.320 adds opt-in common-tone preservation during held-chord harmonic refresh. See [Common-tone continuity](common-tone-continuity.md).
+## HarmonyBus 0.2.331
+
+Held Auto Chords can retain their shared pitches when the conductor changes harmony. See [common-tone continuity](common-tone-continuity.md).
+
+## HarmonyBus 0.2.330
+
+Cloud Shift X/Y add reversible, pressure-driven position offsets through shared operation controls. See [Cloud Shift](cloud-shift-operations.md).
+
+## HarmonyBus 0.2.326
+
+Cloud Hold uses shared momentary, one-shot and latch controls with cloud-contact completion and independent manual capture ownership. See [Cloud Hold](cloud-hold-operation.md).
+
+## HarmonyBus 0.2.325
+
+Field Rate, Field Zoom and Field Output use shared momentary, one-shot and latch controls, pressure mapping, and live-note phrase completion. See [Field operations](field-operations.md).
+
+HarmonyBus 0.2.324 makes Note Blend an assignable operation with shared one-shot, latch and momentary gestures plus overlapping-note phrase input. See [note-blend-operation.md](note-blend-operation.md).
+
+HarmonyBus 0.2.323 adds optional pressure-weighted Note Blend: Steps or continuous channel pitch bend, shared Move/Remote UI controls and Render To receiver support. See [note-blend.md](note-blend.md).
+
+HarmonyBus 0.2.322 routes pad pressure to mapped sounding voices, including transposition, Together chords and internal Receiver tracks. See [Mapped note pressure](note-pressure.md).
+
+HarmonyBus 0.2.321 adds pressure control to existing Rotate with signed Collection Steps, hysteresis, shared Remote UI/Launchpad input and unchanged onset/release ownership. See [Pressure Rotate](pressure-rotate.md).
+
+HarmonyBus 0.2.320 adds pressure-controlled Voicing Rotate for live chord inversions. See [Voicing Rotate](voicing-rotate.md).
 
 HarmonyBus 0.2.319 adds downward Chord Spread with an anchored top voice, alongside upward expansion with an anchored bass. See [Chord Spread](chord-spread.md).
 
@@ -1007,3 +1031,5 @@ For held-note generated comping, the current gate keeps its onset pitch when mel
 
 
 HarmonyBus 0.2.308 captures current or queue-tail harmony for [context-aware Chord Discovery](contextual-discovery.md). Candidate notes stay fixed until Refresh; auditions retain existing independent output ownership.
+
+Manual chord plucking, input coordinates and held-note behavior are described in [Chord Strings](chord-strings.md).

@@ -616,17 +616,20 @@
     {
       "id": 62,
       "symbol": "HB_MO_RELATIVE_KEY",
-      "name": "Relative Key Center"
+      "name": "Relative Key Center",
+      "activation": "immediate"
     },
     {
       "id": 63,
       "symbol": "HB_MO_KEY_BACK",
-      "name": "Key Step Back"
+      "name": "Key Step Back",
+      "activation": "immediate"
     },
     {
       "id": 64,
       "symbol": "HB_MO_KEY_RETURN",
-      "name": "Key Return to Start"
+      "name": "Key Return to Start",
+      "activation": "immediate"
     },
     {
       "id": 65,
@@ -667,6 +670,53 @@
       "id": 72,
       "symbol": "HB_MO_CHORD_SPREAD",
       "name": "Chord Spread"
+    },
+    {
+      "id": 73,
+      "symbol": "HB_MO_VOICING_ROTATE",
+      "name": "Voicing Rotate"
+    },
+    {
+      "id": 74,
+      "symbol": "HB_MO_NOTE_BLEND",
+      "name": "Note Blend",
+      "input": "overlapping_notes"
+    },
+    {
+      "id": 75,
+      "symbol": "HB_MO_FIELD_RATE",
+      "name": "Field Rate",
+      "input": "held_notes"
+    },
+    {
+      "id": 76,
+      "symbol": "HB_MO_FIELD_ZOOM",
+      "name": "Field Zoom",
+      "input": "held_notes"
+    },
+    {
+      "id": 77,
+      "symbol": "HB_MO_FIELD_OUTPUT",
+      "name": "Field Output",
+      "input": "held_notes"
+    },
+    {
+      "id": 78,
+      "symbol": "HB_MO_CLOUD_HOLD",
+      "name": "Cloud Hold",
+      "input": "cloud_contacts"
+    },
+    {
+      "id": 79,
+      "symbol": "HB_MO_CLOUD_SHIFT_X",
+      "name": "Cloud Shift X",
+      "input": "cloud_contacts"
+    },
+    {
+      "id": 80,
+      "symbol": "HB_MO_CLOUD_SHIFT_Y",
+      "name": "Cloud Shift Y",
+      "input": "cloud_contacts"
     }
   ],
   "selectors": [

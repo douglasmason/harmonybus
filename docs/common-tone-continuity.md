@@ -1,11 +1,13 @@
-# Common-tone continuity
+# Keep common tones ringing in held Auto Chords
 
-Retrigger Held now offers **Off**, **On**, and **Preserve Common**. Existing saved values and defaults are unchanged.
+On a follower playing Auto Chords, set **Arp Playback → Together** and **Retrigger Held → Preserve Common**. Hold a chord and change the conductor from C major to Csus4. E releases and F attacks. C and G keep their original envelopes, even on a slow-attack pad.
 
-Preserve Common follows live harmonic changes with the existing chord owner and MIDI diff. In Together playback, a pitch already sounding on the same channel stays sounding; only departing pitches receive note-off and new pitches receive note-on. For example, C–E–G becoming C–F–G keeps C and G held. This is exact pitch continuity, not pitch-class matching or a new inversion algorithm.
+| Retrigger Held | What you hear when the conductor changes |
+| --- | --- |
+| Off | The chord you are holding continues until release. |
+| On | The held Auto Chord rearticulates its voicing. |
+| Preserve Common | In Together playback, voices that keep the same MIDI pitch and channel ring through. Only departing and arriving voices articulate. |
 
-Fresh pad attacks, arpeggio, strum, baked rhythms and rhythmic gates retain their articulation. Existing release-tail policy and voice ownership remain authoritative. No musical objects are converted to stored MIDI, and no allocation or second scheduler is added to harmonic refresh.
+Pressing a new pad still gives a fresh attack. Strum, arp, baked rhythm and rhythmic gates keep their own articulation. Chord Strings already preserves a voice whose source string maps to the same pitch with Retrigger Held on. This option extends continuity to the simultaneous voices of a held Auto Chord.
 
-The scoped flag exists only during revoicing an existing owner and is restored immediately. The existing bounded MIDI flush handles output backpressure. The setting persists in the existing hb16 field; no wire format is added.
-
-Validation includes production DSP tests for unchanged common pitches, legacy retrigger behavior, capacity-one output, release/replay and state round-trip. Desktop checks do not establish audible crackle performance on a physical Move.
+Old sets keep their Off or On setting. The existing chord owner compares the old and new set of pitches and uses its bounded output queue to deliver the difference.
