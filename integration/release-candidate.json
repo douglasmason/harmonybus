@@ -1,11 +1,11 @@
 {
-  "version": "0.2.330",
-  "previous_version": "0.2.329",
+  "version": "0.2.331",
+  "previous_version": "0.2.330",
   "workflow": "release.yml",
-  "title": "HarmonyBus 0.2.330 — play individual voices with Chord Strings",
-  "notes": "docs/chord-strings.md",
+  "title": "HarmonyBus 0.2.331 — preserve shared voices in held Auto Chords",
+  "notes": "docs/common-tone-continuity.md",
   "assets": [
-    "dist/harmonybus-v0.2.330-module.tar.gz",
+    "dist/harmonybus-v0.2.331-module.tar.gz",
     "dist/HarmonyBus-Timing-Guide.pdf",
     "dist/SHA256SUMS"
   ]
