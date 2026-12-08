@@ -1,4 +1,4 @@
-## HarmonyBus 0.2.329
+## HarmonyBus 0.2.330
 
 Cloud Shift X/Y add reversible, pressure-driven position offsets through shared operation controls. See [Cloud Shift](cloud-shift-operations.md).
 
@@ -1027,3 +1027,5 @@ For held-note generated comping, the current gate keeps its onset pitch when mel
 
 
 HarmonyBus 0.2.308 captures current or queue-tail harmony for [context-aware Chord Discovery](contextual-discovery.md). Candidate notes stay fixed until Refresh; auditions retain existing independent output ownership.
+
+Manual chord plucking, input coordinates and held-note behavior are described in [Chord Strings](chord-strings.md).
